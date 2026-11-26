@@ -164,7 +164,7 @@
 </head>
 <body>
 <div class="versionBanner">
-  🔴 버전 v17 — 이 빨간 띠가 보이면 최신 파일입니다 (2026-11-16)
+  🔴 버전 v18 — 이 빨간 띠가 보이면 최신 파일입니다 (2026-11-26)
 </div>
 <div class="wrap">
 
@@ -207,6 +207,7 @@
     </div>
   </div>
 
+  <div id="resultCount" style="font-size:14px;color:#7a6a58;margin:6px 2px;"></div>
   <div class="list" id="list"></div>
   <div class="empty" id="emptyMsg" style="display:none;">검색 결과가 없어요. 다른 조건으로 찾아보세요.</div>
   <button class="more" id="moreBtn">더 보기</button>
@@ -218,7 +219,7 @@
     ※ 이 버전은 <b>이 브라우저에만</b> 저장돼요. 다른 기기나 다른 브라우저(예: 크롬↔사파리)로 열면 데이터가 안 보여요. 브라우저 방문기록/캐시를 지우면 데이터도 함께 사라질 수 있으니 가끔 파일로 백업해두는 걸 추천해요.
   </footer>
   <div style="text-align:center;margin-top:14px;font-size:11px;color:var(--ink-soft);opacity:0.6;">
-    버전: v17-2026-11-16-뒤로가기지역유지-깃허브용
+    버전: v18-2026-11-26-목록표시보강-깃허브용
   </div>
 </div>
 
@@ -511,6 +512,8 @@ function renderMore(){
   shown += slice.length;
   moreBtn.style.display = shown < filtered.length ? 'block' : 'none';
   emptyMsg.style.display = filtered.length === 0 ? 'block' : 'none';
+  const rc = document.getElementById('resultCount');
+  if(rc) rc.textContent = '검색결과 ' + filtered.length + '곳' + (shown < filtered.length ? ' (' + shown + '곳 표시 중)' : '');
 }
 
 function openEditForm(card, e){
@@ -624,6 +627,10 @@ function saveView(){
     }));
   }catch(err){}
 }
+let restoreTimers = [];
+function cancelRestore(){ restoreTimers.forEach(clearTimeout); restoreTimers = []; }
+function scrollToList(){ try{ const r = document.getElementById('resultCount').getBoundingClientRect(); if(r.top < 0) window.scrollTo(0, window.scrollY + r.top - 8); }catch(err){} }
+function onFilterChanged(){ cancelRestore(); applyFilter(); scrollToList(); saveView(); }
 function restoreView(){
   let v = null;
   try{ v = JSON.parse(localStorage.getItem(VIEW_KEY) || 'null'); }catch(err){}
@@ -637,14 +644,14 @@ function restoreView(){
   applyFilter();
   while(shown < (v.shown||0) && shown < filtered.length) renderMore();
   const y = v.y || 0;
-  [0,150,500].forEach(t=>setTimeout(()=>window.scrollTo(0,y), t));
+  restoreTimers = [0,150,500].map(t=>setTimeout(()=>window.scrollTo(0,y), t));
   return true;
 }
 try{ if('scrollRestoration' in history) history.scrollRestoration = 'manual'; }catch(err){}
 
-sidoSelect.addEventListener('change', ()=>{ populateGugunFilter(); applyFilter(); saveView(); });
-gugunSelect.addEventListener('change', ()=>{ applyFilter(); saveView(); });
-nameSearch.addEventListener('input', ()=>{ applyFilter(); saveView(); });
+sidoSelect.addEventListener('change', ()=>{ populateGugunFilter(); onFilterChanged(); });
+gugunSelect.addEventListener('change', onFilterChanged);
+nameSearch.addEventListener('input', onFilterChanged);
 moreBtn.addEventListener('click', ()=>{ renderMore(); saveView(); });
 listEl.addEventListener('click', (ev)=>{ if(ev.target.closest && ev.target.closest('a.go, a.go2')) saveView(); });
 let scrollTimer = null;
@@ -725,7 +732,9 @@ function checkStorageWorks(){
   populateSidoFilter();
   populateGugunFilter();
   populateAddSido();
-  if(!restoreView()) applyFilter();
+  let ok = false;
+  try{ ok = restoreView(); }catch(err){ ok = false; }
+  if(!ok || !listEl.children.length) applyFilter();
 })();
 </script>
 </body>
